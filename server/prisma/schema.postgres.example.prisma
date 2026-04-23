@@ -1,0 +1,112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CHATTER
+  MODERATOR
+  OWNER
+}
+
+enum ThemePreference {
+  DARK
+  LIGHT
+}
+
+enum MessageSource {
+  PUBLIC
+  PRIVATE
+}
+
+enum FlagStatus {
+  PENDING
+  REVIEWED
+  DISMISSED
+}
+
+model User {
+  id                  String           @id @default(cuid())
+  username            String           @unique
+  passwordHash        String
+  role                Role             @default(CHATTER)
+  themePreference     ThemePreference  @default(DARK)
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+  publicMessages      Message[]        @relation("AuthorMessages")
+  privateMessagesSent PrivateMessage[] @relation("PrivateMessageSender")
+  privateMessagesRecv PrivateMessage[] @relation("PrivateMessageRecipient")
+  moderationActions   ModerationLog[]  @relation("ModerationActor")
+  targetActions       ModerationLog[]  @relation("ModerationTarget")
+  reviewedFlags       FlaggedMessage[] @relation("ReviewedFlags")
+}
+
+model Message {
+  id                String          @id @default(cuid())
+  content           String
+  normalizedContent String
+  createdAt         DateTime        @default(now())
+  deletedAt         DateTime?
+  authorId          String
+  deletedById       String?
+  author            User            @relation("AuthorMessages", fields: [authorId], references: [id])
+  flaggedEntries    FlaggedMessage[]
+
+  @@index([createdAt])
+}
+
+model PrivateMessage {
+  id                String          @id @default(cuid())
+  content           String
+  normalizedContent String
+  createdAt         DateTime        @default(now())
+  deletedAt         DateTime?
+  senderId          String
+  recipientId       String
+  deletedById       String?
+  sender            User            @relation("PrivateMessageSender", fields: [senderId], references: [id])
+  recipient         User            @relation("PrivateMessageRecipient", fields: [recipientId], references: [id])
+  flaggedEntries    FlaggedMessage[]
+
+  @@index([createdAt])
+}
+
+model ModerationLog {
+  id               String    @id @default(cuid())
+  action           String
+  details          String
+  createdAt        DateTime  @default(now())
+  actorId          String?
+  targetUserId     String?
+  publicMessageId  String?
+  privateMessageId String?
+  actor            User?     @relation("ModerationActor", fields: [actorId], references: [id])
+  targetUser       User?     @relation("ModerationTarget", fields: [targetUserId], references: [id])
+
+  @@index([createdAt])
+}
+
+model FlaggedMessage {
+  id                String          @id @default(cuid())
+  source            MessageSource
+  originalContent   String
+  normalizedContent String
+  reason            String
+  matchedRule       String?
+  toxicityScore     Float?
+  status            FlagStatus      @default(PENDING)
+  createdAt         DateTime        @default(now())
+  reviewedAt        DateTime?
+  messageId         String?
+  privateMessageId  String?
+  reviewedById      String?
+  message           Message?        @relation(fields: [messageId], references: [id])
+  privateMessage    PrivateMessage? @relation(fields: [privateMessageId], references: [id])
+  reviewedBy        User?           @relation("ReviewedFlags", fields: [reviewedById], references: [id])
+
+  @@index([createdAt])
+}

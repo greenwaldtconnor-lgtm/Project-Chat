@@ -1,0 +1,8 @@
+version: 3
+agent: {}
+tunnels:
+  # Expose only the Vite dev server publicly.
+  # API and Socket.IO requests are proxied through Vite to localhost:4000.
+  frontend:
+    proto: http
+    addr: 5173
